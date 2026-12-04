@@ -1,16 +1,16 @@
 import 'dart:io';
 
 import 'package:archive/archive.dart';
-import 'package:toshiba_flashair_wifi_viewer_updater/updater.dart';
+import 'package:open_sd_viewer_updater/updater.dart';
 import 'package:path/path.dart' as path;
 import 'package:test/test.dart';
 
 final String _appExecutableName = Platform.isWindows
-    ? 'toshiba_flashair_wifi_viewer.exe'
-    : 'toshiba_flashair_wifi_viewer';
+    ? 'open_sd_viewer.exe'
+    : 'open_sd_viewer';
 final String _updaterExecutableName = Platform.isWindows
-    ? 'toshiba_flashair_wifi_viewer_updater.exe'
-    : 'toshiba_flashair_wifi_viewer_updater';
+    ? 'open_sd_viewer_updater.exe'
+    : 'open_sd_viewer_updater';
 
 void main() {
   group('parser', () {
@@ -246,7 +246,7 @@ class _Fixture {
     delay: (_) async {},
     restarter: (_, environment) async {
       expect(
-        environment.containsKey('TOSHIBA_FLASHAIR_WIFI_VIEWER_PRETEND_VERSION'),
+        environment.containsKey('OPEN_SD_VIEWER_PRETEND_VERSION'),
         isFalse,
       );
     },

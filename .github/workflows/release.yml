@@ -16,10 +16,10 @@ concurrency:
 env:
   # Prefixo dos arquivos publicados. O atualizador do app procura exatamente:
   #   <APP_SLUG>-vX.Y.Z-linux-x64.tar.gz   e   <APP_SLUG>-vX.Y.Z-windows-x64.zip
-  APP_SLUG: toshiba_flashair_wifi_viewer
+  APP_SLUG: open_sd_viewer
   # Nome do auxiliar de atualização (Etapa 17).
-  UPDATER_NAME: toshiba_flashair_wifi_viewer_updater
-  PORTABLE_TEXT: "Instalação portátil do Toshiba FlashAir WiFi Viewer. Não apague: permite a atualização automática."
+  UPDATER_NAME: open_sd_viewer_updater
+  PORTABLE_TEXT: "Instalação portátil do OpenSD Viewer. Não apague: permite a atualização automática."
 
 jobs:
   create-release:
@@ -50,7 +50,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          title="Toshiba FlashAir WiFi Viewer $GITHUB_REF_NAME"
+          title="OpenSD Viewer $GITHUB_REF_NAME"
           if grep -q '[^[:space:]]' notes.md; then
             gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
               --title "$title" --notes-file notes.md --draft
@@ -146,11 +146,20 @@ jobs:
           "$h  $zip" | Out-File -Encoding ascii "$zip.sha256"
           "ZIP=$zip" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
 
+      # Instalador (Inno Setup). O .zip continua sendo o arquivo usado pela
+      # atualização automática; o instalador é para a primeira instalação.
+      - name: Gerar instalador
+        shell: pwsh
+        run: |
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          ./tool/build_windows_installer.ps1 -Version $version -Tag $env:GITHUB_REF_NAME -Bundle $env:BUNDLE -OutputDir dist
+          "SETUP=dist/$env:APP_SLUG-$env:GITHUB_REF_NAME-windows-x64-setup.exe" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+
       - name: Anexar à release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$env:GITHUB_REF_NAME" "$env:ZIP" "$env:ZIP.sha256" --repo "$env:GITHUB_REPOSITORY" --clobber
+        run: gh release upload "$env:GITHUB_REF_NAME" "$env:ZIP" "$env:ZIP.sha256" "$env:SETUP" "$env:SETUP.sha256" --repo "$env:GITHUB_REPOSITORY" --clobber
 
   publish:
     needs: [build-linux, build-windows]

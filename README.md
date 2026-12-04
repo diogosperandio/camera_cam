@@ -1,7 +1,40 @@
-# Toshiba FlashAir WiFi Viewer
+# OpenSD Viewer
 
 Aplicativo desktop para Linux e Windows que navega, visualiza, salva e gerencia
 fotos de uma câmera com cartão Wi-Fi Toshiba FlashAir.
+
+Desenvolvido por Diogo Sperandio — <https://github.com/diogosperandio/camera_cam>.
+
+## Instalação
+
+Baixe a versão mais recente em
+[Releases](https://github.com/diogosperandio/camera_cam/releases/latest).
+
+**Windows**
+
+- **Instalador (recomendado):** `open_sd_viewer-vX.Y.Z-windows-x64-setup.exe`.
+  Instala para o seu usuário em `%LOCALAPPDATA%\Programs\OpenSD Viewer`, sem pedir
+  administrador, cria o atalho no menu Iniciar e aparece em "Aplicativos instalados"
+  para desinstalar.
+- **Portátil:** `open_sd_viewer-vX.Y.Z-windows-x64.zip`. Descompacte numa pasta
+  comum (fora de "Arquivos de Programas") e execute `open_sd_viewer.exe`.
+- O executável não é assinado. Na primeira execução, o Windows pode mostrar
+  "O Windows protegeu o computador": clique em **Mais informações → Executar assim mesmo**.
+
+**Linux**
+
+Descompacte `open_sd_viewer-vX.Y.Z-linux-x64.tar.gz` numa pasta sua e execute
+`./open_sd_viewer`. Requer GTK 3 e NetworkManager (`nmcli`).
+
+Nas duas plataformas o app verifica atualizações ao abrir e se atualiza sozinho.
+
+### Vindo do "Toshiba FlashAir WiFi Viewer"
+
+O app mudou de nome para OpenSD Viewer. A versão antiga não reconhece os
+arquivos com o nome novo, então instale a primeira versão do OpenSD Viewer
+manualmente (como acima). As configurações da versão antiga são importadas na
+primeira abertura; depois disso, apague a pasta da versão antiga. A partir daí, a
+atualização automática volta a funcionar normalmente.
 
 ## Funcionalidades
 

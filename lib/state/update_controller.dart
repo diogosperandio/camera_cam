@@ -3,13 +3,13 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/app_constants.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update/install_kind.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update_installer.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update_service.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/version_utils.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/update_info.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/app_state.dart';
+import 'package:open_sd_viewer/core/app_constants.dart';
+import 'package:open_sd_viewer/core/update/install_kind.dart';
+import 'package:open_sd_viewer/core/update_installer.dart';
+import 'package:open_sd_viewer/core/update_service.dart';
+import 'package:open_sd_viewer/core/version_utils.dart';
+import 'package:open_sd_viewer/models/update_info.dart';
+import 'package:open_sd_viewer/state/app_state.dart';
 
 enum UpdateStatus {
   idle,

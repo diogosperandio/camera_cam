@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/metadata_format.dart';
+import 'package:open_sd_viewer/core/metadata/metadata_format.dart';
 
 void main() {
   test('formats exposure, aperture, compensation and focal length in pt-BR', () {

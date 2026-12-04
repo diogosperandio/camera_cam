@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:toshiba_flashair_wifi_viewer/models/card_item.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/exif_orientation.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/app_state.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/app_snackbar.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/file_tree.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/photo_info_panel.dart';
+import 'package:open_sd_viewer/models/card_item.dart';
+import 'package:open_sd_viewer/core/exif_orientation.dart';
+import 'package:open_sd_viewer/state/app_state.dart';
+import 'package:open_sd_viewer/ui/app_snackbar.dart';
+import 'package:open_sd_viewer/ui/file_tree.dart';
+import 'package:open_sd_viewer/ui/photo_info_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';

@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
-import 'package:toshiba_flashair_wifi_viewer/core/app_constants.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update/install_kind.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/update_info.dart';
+import 'package:open_sd_viewer/core/app_constants.dart';
+import 'package:open_sd_viewer/core/update/install_kind.dart';
+import 'package:open_sd_viewer/models/update_info.dart';
 
 typedef ProcessRunner = Future<ProcessResult> Function(
   String executable,
