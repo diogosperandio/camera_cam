@@ -570,8 +570,10 @@ class CardClient {
   Future<bool> _ezPing() async {
     final uri = Uri.parse('${_endpoint('/client')}?command=version');
     final response = await _get(uri, _requestTimeout);
+    // O cartão manda "Content-Type: text/html;", que o pacote http não
+    // consegue interpretar em response.body: lê os bytes diretamente.
     return response.statusCode == HttpStatus.ok &&
-        response.body.contains('<version>');
+        latin1.decode(response.bodyBytes, allowInvalid: true).contains('<version>');
   }
 
   Future<List<CardItem>> _ezListDir(String path) async {
