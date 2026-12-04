@@ -1,13 +1,14 @@
 import 'dart:async';
 
-import 'package:toshiba_flashair_wifi_viewer/state/app_state.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/update_controller.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/app_snackbar.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/file_tree.dart';
+import 'package:open_sd_viewer/state/app_state.dart';
+import 'package:open_sd_viewer/state/update_controller.dart';
+import 'package:open_sd_viewer/ui/app_snackbar.dart';
+import 'package:open_sd_viewer/ui/file_tree.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update/install_kind.dart';
+import 'package:open_sd_viewer/core/app_constants.dart';
+import 'package:open_sd_viewer/core/update/install_kind.dart';
 
 class SettingsDialog extends StatefulWidget {
   const SettingsDialog({this.updateController, super.key});
@@ -380,6 +381,11 @@ class _SettingsDialogState extends State<SettingsDialog> {
                     ),
                   ],
                 ),
+                const Divider(height: 32),
+                Text('Sobre', style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 4),
+                const Text('$appName · desenvolvido por $appAuthor'),
+                const SelectableText(appHomepage),
               ],
             ),
           ),

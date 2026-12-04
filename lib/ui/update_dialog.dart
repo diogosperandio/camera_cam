@@ -1,8 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update/install_kind.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/update_controller.dart';
+import 'package:open_sd_viewer/core/update/install_kind.dart';
+import 'package:open_sd_viewer/state/update_controller.dart';
 
 class UpdateDialog extends StatelessWidget {
   const UpdateDialog({required this.controller, super.key});

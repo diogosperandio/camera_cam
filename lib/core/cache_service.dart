@@ -5,7 +5,7 @@ import 'dart:typed_data';
 
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/photo_metadata.dart';
+import 'package:open_sd_viewer/core/metadata/photo_metadata.dart';
 
 class CacheService {
   CacheService({

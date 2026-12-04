@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Toshiba FlashAir WiFi Viewer (debug)",
+      "name": "OpenSD Viewer (debug)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -10,13 +10,13 @@
       "toolArgs": ["--dart-define=GITHUB_REPO=diogosperandio/camera_cam"]
     },
     {
-      "name": "Toshiba FlashAir WiFi Viewer (debug, sem atualizador)",
+      "name": "OpenSD Viewer (debug, sem atualizador)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart"
     },
     {
-      "name": "Toshiba FlashAir WiFi Viewer (profile)",
+      "name": "OpenSD Viewer (profile)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
@@ -25,7 +25,7 @@
       "toolArgs": ["--dart-define=GITHUB_REPO=diogosperandio/camera_cam"]
     },
     {
-      "name": "Toshiba FlashAir WiFi Viewer (release)",
+      "name": "OpenSD Viewer (release)",
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",

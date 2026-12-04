@@ -1,5 +1,5 @@
-import 'package:toshiba_flashair_wifi_viewer/core/exif_orientation.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/image_exporter.dart';
+import 'package:open_sd_viewer/core/exif_orientation.dart';
+import 'package:open_sd_viewer/core/image_exporter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as image;
 

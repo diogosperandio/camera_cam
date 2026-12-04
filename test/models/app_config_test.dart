@@ -1,4 +1,4 @@
-import 'package:toshiba_flashair_wifi_viewer/models/app_config.dart';
+import 'package:open_sd_viewer/models/app_config.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

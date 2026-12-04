@@ -2,17 +2,17 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:toshiba_flashair_wifi_viewer/core/cache_service.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/card_client.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/config_service.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/file_saver.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/image_exporter.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/photo_metadata.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/user_prompter.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/wifi_manager.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/app_config.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/card_item.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/app_state.dart';
+import 'package:open_sd_viewer/core/cache_service.dart';
+import 'package:open_sd_viewer/core/card_client.dart';
+import 'package:open_sd_viewer/core/config_service.dart';
+import 'package:open_sd_viewer/core/file_saver.dart';
+import 'package:open_sd_viewer/core/image_exporter.dart';
+import 'package:open_sd_viewer/core/metadata/photo_metadata.dart';
+import 'package:open_sd_viewer/core/user_prompter.dart';
+import 'package:open_sd_viewer/core/wifi_manager.dart';
+import 'package:open_sd_viewer/models/app_config.dart';
+import 'package:open_sd_viewer/models/card_item.dart';
+import 'package:open_sd_viewer/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

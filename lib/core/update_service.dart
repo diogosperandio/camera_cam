@@ -7,9 +7,9 @@ import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as path;
-import 'package:toshiba_flashair_wifi_viewer/core/app_constants.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/version_utils.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/update_info.dart';
+import 'package:open_sd_viewer/core/app_constants.dart';
+import 'package:open_sd_viewer/core/version_utils.dart';
+import 'package:open_sd_viewer/models/update_info.dart';
 
 typedef UpdateProgress = void Function(int received, int? total);
 typedef UpdatePhaseCallback = void Function();

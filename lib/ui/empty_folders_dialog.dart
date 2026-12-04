@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:toshiba_flashair_wifi_viewer/core/card_client.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/card_item.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/app_state.dart';
+import 'package:open_sd_viewer/core/card_client.dart';
+import 'package:open_sd_viewer/models/card_item.dart';
+import 'package:open_sd_viewer/state/app_state.dart';
 import 'package:flutter/material.dart';
 
 Future<void> showEmptyFoldersDialog(BuildContext context, AppState state) {

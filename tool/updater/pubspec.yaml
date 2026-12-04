@@ -1,4 +1,4 @@
-name: toshiba_flashair_wifi_viewer_updater
+name: open_sd_viewer_updater
 publish_to: none
 environment:
   sdk: ^3.13.5

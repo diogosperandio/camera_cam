@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/metadata_format.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/photo_metadata.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/card_item.dart';
-import 'package:toshiba_flashair_wifi_viewer/state/app_state.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/app_snackbar.dart';
-import 'package:toshiba_flashair_wifi_viewer/ui/file_tree.dart';
+import 'package:open_sd_viewer/core/metadata/metadata_format.dart';
+import 'package:open_sd_viewer/core/metadata/photo_metadata.dart';
+import 'package:open_sd_viewer/models/card_item.dart';
+import 'package:open_sd_viewer/state/app_state.dart';
+import 'package:open_sd_viewer/ui/app_snackbar.dart';
+import 'package:open_sd_viewer/ui/file_tree.dart';
 
 class PhotoInfoPanel extends StatefulWidget {
   const PhotoInfoPanel({required this.state, required this.item, super.key});

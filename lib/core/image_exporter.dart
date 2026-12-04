@@ -1,4 +1,4 @@
-import 'package:toshiba_flashair_wifi_viewer/core/exif_orientation.dart';
+import 'package:open_sd_viewer/core/exif_orientation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as image;
 

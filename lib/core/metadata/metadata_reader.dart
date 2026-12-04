@@ -1,7 +1,7 @@
 import 'package:exif/exif.dart';
 import 'package:flutter/foundation.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/exif_orientation.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/photo_metadata.dart';
+import 'package:open_sd_viewer/core/exif_orientation.dart';
+import 'package:open_sd_viewer/core/metadata/photo_metadata.dart';
 
 Future<PhotoMetadata?> parseMetadata(Uint8List bytes) async {
   try {

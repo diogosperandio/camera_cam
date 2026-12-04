@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
-import 'package:toshiba_flashair_wifi_viewer/core/app_constants.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/version_utils.dart';
+import 'package:open_sd_viewer/core/app_constants.dart';
+import 'package:open_sd_viewer/core/version_utils.dart';
 
 enum InstallKind { portable, unsupported }
 

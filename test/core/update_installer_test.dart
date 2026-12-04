@@ -2,8 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as path;
-import 'package:toshiba_flashair_wifi_viewer/core/update/install_kind.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/update_installer.dart';
+import 'package:open_sd_viewer/core/update/install_kind.dart';
+import 'package:open_sd_viewer/core/update_installer.dart';
 
 void main() {
   late Directory temporary;
@@ -29,7 +29,7 @@ void main() {
 
   test('detectInstall requires portable marker and helper', () async {
     final executable = File(
-      path.join(temporary.path, 'toshiba_flashair_wifi_viewer'),
+      path.join(temporary.path, 'open_sd_viewer'),
     )..writeAsStringSync('app');
     var result = await detectInstall(
       developmentMode: false,
@@ -45,7 +45,7 @@ void main() {
       executablePath: executable.path,
     );
     expect(result.reason, 'auxiliar ausente');
-    File(path.join(temporary.path, 'toshiba_flashair_wifi_viewer_updater'))
+    File(path.join(temporary.path, 'open_sd_viewer_updater'))
         .writeAsStringSync('helper');
     result = await detectInstall(
       developmentMode: false,
@@ -58,11 +58,11 @@ void main() {
   test('detectInstall reports a folder without write permission', () async {
     if (Platform.isWindows) return;
     final executable = File(
-      path.join(temporary.path, 'toshiba_flashair_wifi_viewer'),
+      path.join(temporary.path, 'open_sd_viewer'),
     )..writeAsStringSync('app');
     File(path.join(temporary.path, 'portable.txt'))
         .writeAsStringSync('portable');
-    File(path.join(temporary.path, 'toshiba_flashair_wifi_viewer_updater'))
+    File(path.join(temporary.path, 'open_sd_viewer_updater'))
         .writeAsStringSync('helper');
     await Process.run('chmod', <String>['555', temporary.path]);
     final result = await detectInstall(
@@ -78,7 +78,7 @@ void main() {
       effectiveCurrentVersion(
         '1.2.3',
         environment: const <String, String>{
-          'TOSHIBA_FLASHAIR_WIFI_VIEWER_PRETEND_VERSION': '1.0.0',
+          'OPEN_SD_VIEWER_PRETEND_VERSION': '1.0.0',
         },
       ),
       '1.0.0',
@@ -87,7 +87,7 @@ void main() {
       effectiveCurrentVersion(
         '1.2.3',
         environment: const <String, String>{
-          'TOSHIBA_FLASHAIR_WIFI_VIEWER_PRETEND_VERSION': 'latest',
+          'OPEN_SD_VIEWER_PRETEND_VERSION': 'latest',
         },
       ),
       '1.2.3',

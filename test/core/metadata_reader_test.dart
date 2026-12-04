@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:toshiba_flashair_wifi_viewer/core/metadata/metadata_reader.dart';
+import 'package:open_sd_viewer/core/metadata/metadata_reader.dart';
 
 void main() {
   for (final endian in <Endian>[Endian.little, Endian.big]) {

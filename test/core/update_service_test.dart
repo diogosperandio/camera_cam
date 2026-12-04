@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:toshiba_flashair_wifi_viewer/core/update_service.dart';
-import 'package:toshiba_flashair_wifi_viewer/models/update_info.dart';
+import 'package:open_sd_viewer/core/update_service.dart';
+import 'package:open_sd_viewer/models/update_info.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -200,17 +200,17 @@ void main() {
 
 Map<String, Object> _releaseJson({String tag = 'v1.0.3'}) => <String, Object>{
   'tag_name': tag,
-  'name': 'Toshiba FlashAir WiFi Viewer $tag',
+  'name': 'OpenSD Viewer $tag',
   'html_url': 'https://github.com/OWNER/REPO/releases/tag/$tag',
   'body': '## Novidades\n- Girar foto 90 graus',
   'draft': false,
   'prerelease': false,
   'assets': <Object>[
     for (final name in <String>[
-      'toshiba_flashair_wifi_viewer-v1.0.3-linux-x64.tar.gz',
-      'toshiba_flashair_wifi_viewer-v1.0.3-linux-x64.tar.gz.sha256',
-      'toshiba_flashair_wifi_viewer-v1.0.3-windows-x64.zip',
-      'toshiba_flashair_wifi_viewer-v1.0.3-windows-x64.zip.sha256',
+      'open_sd_viewer-v1.0.3-linux-x64.tar.gz',
+      'open_sd_viewer-v1.0.3-linux-x64.tar.gz.sha256',
+      'open_sd_viewer-v1.0.3-windows-x64.zip',
+      'open_sd_viewer-v1.0.3-windows-x64.zip.sha256',
     ])
       <String, Object>{
         'name': name,
