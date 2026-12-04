@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:open_sd_viewer/core/app_constants.dart';
 import 'package:open_sd_viewer/core/update/install_kind.dart';
+import 'package:open_sd_viewer/models/app_config.dart';
 
 class SettingsDialog extends StatefulWidget {
   const SettingsDialog({this.updateController, super.key});
@@ -44,6 +45,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
   bool _settingsSaved = false;
   late String _rotateSaveMode;
   late bool _autoCheckUpdates;
+  late CardType _cardType;
   late final AppState _appState;
 
   @override
@@ -51,6 +53,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     super.initState();
     _appState = context.read<AppState>();
     final config = _appState.config;
+    _cardType = config.cardType;
     _ssidController = TextEditingController(text: config.ssid ?? '');
     _baseUrlController = TextEditingController(text: config.baseUrl);
     _outputDirController = TextEditingController(text: config.outputDir ?? '');
@@ -94,6 +97,31 @@ class _SettingsDialogState extends State<SettingsDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
+                Text(
+                  'Tipo de cartão',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                SegmentedButton<CardType>(
+                  segments: <ButtonSegment<CardType>>[
+                    for (final type in CardType.values)
+                      ButtonSegment<CardType>(
+                        value: type,
+                        label: Text(type.label),
+                        icon: const Icon(Icons.sd_card_outlined),
+                      ),
+                  ],
+                  selected: <CardType>{_cardType},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (selection) =>
+                      _selectCardType(selection.first),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  _cardTypeHint(_cardType),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 16),
                 Text(
                   'Rede Wi-Fi',
                   style: Theme.of(context).textTheme.titleSmall,
@@ -530,6 +558,7 @@ class _SettingsDialogState extends State<SettingsDialog> {
     final outputDir = _outputDirController.text.trim();
     final saved = await state.updateConfig(
       state.config.copyWith(
+        cardType: _cardType,
         ssid: ssid.isEmpty ? null : ssid,
         baseUrl: _baseUrlController.text.trim(),
         outputDir: outputDir.isEmpty ? null : outputDir,
@@ -549,6 +578,18 @@ class _SettingsDialogState extends State<SettingsDialog> {
     } else {
       setState(() => _saving = false);
     }
+  }
+
+  /// Troca o tipo e preenche a rede e o endereço de fábrica (continuam editáveis).
+  void _selectCardType(CardType type) {
+    setState(() {
+      _cardType = type;
+      _ssidController.text = type.defaultSsid;
+      _baseUrlController.text = type.defaultBaseUrl;
+      _selectedNetwork = _networks.contains(type.defaultSsid)
+          ? type.defaultSsid
+          : null;
+    });
   }
 
   void _updateChanged() {
@@ -608,4 +649,17 @@ String? validateBaseUrl(String? value) {
     return 'Informe uma URL HTTP válida, como http://flashair.';
   }
   return null;
+}
+
+String _cardTypeHint(CardType type) {
+  return switch (type) {
+    CardType.flashAir =>
+      'Rede "${CardType.flashAir.defaultSsid}" e endereço '
+          '${CardType.flashAir.defaultBaseUrl} preenchidos; ajuste se o seu '
+          'cartão usar outros.',
+    CardType.ezShare =>
+      'Rede "${CardType.ezShare.defaultSsid}" (senha de fábrica 88888888) e '
+          'endereço ${CardType.ezShare.defaultBaseUrl}. A leitura das fotos do '
+          'EZ Share ainda não está disponível nesta versão.',
+  };
 }

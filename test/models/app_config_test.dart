@@ -50,6 +50,30 @@ void main() {
     );
   });
 
+  test('card type defaults to FlashAir and round-trips through JSON', () {
+    expect(const AppConfig().cardType, CardType.flashAir);
+    expect(AppConfig.fromJson(<String, dynamic>{}).cardType, CardType.flashAir);
+    expect(
+      AppConfig.fromJson(<String, dynamic>{'cardType': 'desconhecido'}).cardType,
+      CardType.flashAir,
+    );
+    final restored = AppConfig.fromJson(
+      const AppConfig(cardType: CardType.ezShare).toJson(),
+    );
+    expect(restored.cardType, CardType.ezShare);
+    expect(
+      const AppConfig().copyWith(cardType: CardType.ezShare).cardType,
+      CardType.ezShare,
+    );
+  });
+
+  test('card types carry the factory network and address', () {
+    expect(CardType.flashAir.defaultSsid, 'flashair');
+    expect(CardType.flashAir.defaultBaseUrl, 'http://flashair');
+    expect(CardType.ezShare.defaultSsid, 'ez Share');
+    expect(CardType.ezShare.defaultBaseUrl, 'http://192.168.4.1');
+  });
+
   test('copyWith updates and clears nullable fields', () {
     const original = AppConfig(ssid: 'flashair', outputDir: '/tmp/photos');
 

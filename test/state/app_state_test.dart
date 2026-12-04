@@ -47,6 +47,24 @@ void main() {
       });
     }
 
+    test('refuses an unsupported card type before touching the Wi-Fi', () async {
+      final dependencies = _Dependencies(
+        config: const AppConfig(
+          cardType: CardType.ezShare,
+          ssid: 'ez Share',
+          baseUrl: 'http://192.168.4.1',
+        ),
+      );
+      final state = dependencies.createState();
+
+      await state.init();
+      await state.connect();
+
+      expect(state.connection, ConnectionStatus.error);
+      expect(state.errorMessage, contains('EZ Share ainda não é suportado'));
+      expect(dependencies.wifi.connectedSsids, isEmpty);
+    });
+
     test('reports a Wi-Fi failure without pinging the card', () async {
       final dependencies = _Dependencies(
         config: const AppConfig(ssid: 'FlashAir'),
