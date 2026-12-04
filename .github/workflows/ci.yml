@@ -38,7 +38,7 @@ jobs:
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Auxiliar de atualização
-        run: (cd tool/updater && dart analyze --no-fatal-infos && dart test)
+        run: (cd tool/updater && dart analyze && dart test)
 
   windows-installer:
     if: github.event_name != 'push'
