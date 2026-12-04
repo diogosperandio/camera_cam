@@ -15,6 +15,8 @@ import 'package:open_sd_viewer/models/card_item.dart';
 import 'package:open_sd_viewer/state/app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../support/fake_raw.dart';
+
 void main() {
   test('init applies the persisted card URL', () async {
     final dependencies = _Dependencies(
@@ -47,7 +49,7 @@ void main() {
       });
     }
 
-    test('refuses an unsupported card type before touching the Wi-Fi', () async {
+    test('EZ Share: sets the card protocol and connects', () async {
       final dependencies = _Dependencies(
         config: const AppConfig(
           cardType: CardType.ezShare,
@@ -55,14 +57,113 @@ void main() {
           baseUrl: 'http://192.168.4.1',
         ),
       );
+      dependencies.card.directories['/'] = <CardItem>[];
       final state = dependencies.createState();
 
       await state.init();
+      expect(dependencies.card.cardType, CardType.ezShare);
       await state.connect();
 
-      expect(state.connection, ConnectionStatus.error);
-      expect(state.errorMessage, contains('EZ Share ainda não é suportado'));
-      expect(dependencies.wifi.connectedSsids, isEmpty);
+      expect(state.connection, ConnectionStatus.connected);
+      expect(dependencies.wifi.connectedSsids, <String>['ez Share']);
+    });
+
+    test('changing the card type disconnects and clears the tree', () async {
+      final dependencies = _Dependencies(
+        config: const AppConfig(ssid: 'flashair'),
+      );
+      dependencies.card.directories['/'] = <CardItem>[
+        const CardItem(name: 'DCIM', parentPath: '/', size: 0, isDir: true),
+      ];
+      final state = dependencies.createState();
+      await state.init();
+      await state.connect();
+      expect(state.tree['/'], isNotEmpty);
+
+      await state.updateConfig(
+        state.config.copyWith(
+          cardType: CardType.ezShare,
+          ssid: 'ez Share',
+          baseUrl: 'http://192.168.4.1',
+        ),
+      );
+
+      expect(state.connection, ConnectionStatus.disconnected);
+      expect(state.tree, isEmpty);
+      expect(dependencies.card.cardType, CardType.ezShare);
+      expect(dependencies.wifi.disconnectedSsids, <String>['flashair']);
+    });
+
+    test('RAW: shows the embedded JPEG without downloading the file', () async {
+      final raw = FakeRaw();
+      const path = '/DCIM/101NC1S1/DSC_6170.NEF';
+      final dependencies = _Dependencies(
+        config: const AppConfig(cardType: CardType.ezShare, ssid: 'ez Share'),
+      );
+      dependencies.card.rangeFiles[path] = raw.bytes;
+      final state = dependencies.createState();
+      await state.init();
+
+      await state.selectFile(
+        CardItem(
+          name: 'DSC_6170.NEF',
+          parentPath: '/DCIM/101NC1S1',
+          size: 8 * 1024 * 1024,
+          isDir: false,
+          sizeIsApproximate: true,
+        ),
+      );
+
+      expect(state.previewBytes, raw.jpeg);
+      expect(state.baseOrientation, 6);
+      expect(state.rawPreviewLoading, isFalse);
+      expect(dependencies.card.downloadPaths, isEmpty);
+    });
+
+    test('RAW: saving stores the original file bytes', () async {
+      final raw = FakeRaw();
+      const path = '/DCIM/101NC1S1/DSC_6170.NEF';
+      final dependencies = _Dependencies(
+        config: const AppConfig(cardType: CardType.ezShare, ssid: 'ez Share'),
+      );
+      dependencies.card.rangeFiles[path] = raw.bytes;
+      dependencies.card.downloadBytes[path] = raw.bytes;
+      final state = dependencies.createState();
+      await state.init();
+      await state.selectFile(
+        CardItem(
+          name: 'DSC_6170.NEF',
+          parentPath: '/DCIM/101NC1S1',
+          size: raw.bytes.length,
+          isDir: false,
+        ),
+      );
+
+      final saved = await state.saveSelected();
+
+      expect(saved, isNotNull);
+      expect(dependencies.card.downloadPaths, <String>[path]);
+      expect(dependencies.fileSaver.lastBytes, raw.bytes);
+    });
+
+    test('videos keep only the thumbnail until saved', () async {
+      final dependencies = _Dependencies(
+        config: const AppConfig(cardType: CardType.ezShare, ssid: 'ez Share'),
+      );
+      final state = dependencies.createState();
+      await state.init();
+
+      await state.selectFile(
+        const CardItem(
+          name: 'DSC_6171.MOV',
+          parentPath: '/DCIM/101NC1S1',
+          size: 50 * 1024 * 1024,
+          isDir: false,
+          sizeIsApproximate: true,
+        ),
+      );
+
+      expect(dependencies.card.downloadPaths, isEmpty);
     });
 
     test('reports a Wi-Fi failure without pinging the card', () async {
@@ -1013,6 +1114,13 @@ class _FakeUserPrompter implements UserPrompter {
 class _FakeCardClient implements CardClient {
   @override
   bool supportsRange = true;
+  @override
+  CardType cardType = CardType.flashAir;
+  final Map<String, Uint8List> rangeFiles = <String, Uint8List>{};
+  final List<String> downloadPaths = <String>[];
+
+  @override
+  void updateCardType(CardType type) => cardType = type;
   bool pingResult = true;
   int pingCalls = 0;
   bool? uploadResult = true;
@@ -1083,7 +1191,9 @@ class _FakeCardClient implements CardClient {
   Future<Uint8List> download(
     String path, {
     DownloadProgress? onProgress,
+    int? sizeHint,
   }) async {
+    downloadPaths.add(path);
     final completer = downloadCompleters[path];
     final bytes = completer == null
         ? downloadBytes[path] ?? Uint8List.fromList(<int>[1, 2, 3])
@@ -1114,10 +1224,19 @@ class _FakeCardClient implements CardClient {
     int length = 65536,
     int? expectedSize,
     CancellationToken? cancellationToken,
-  }) async => HeadResult(
-    bytes: downloadBytes[path] ?? Uint8List.fromList(<int>[0xFF, 0xD8]),
-    totalSize: expectedSize,
-  );
+  }) async {
+    if (rangeFiles[path] case final file?) {
+      final end = start + length > file.length ? file.length : start + length;
+      return HeadResult(
+        bytes: Uint8List.fromList(file.sublist(start, end)),
+        totalSize: file.length,
+      );
+    }
+    return HeadResult(
+      bytes: downloadBytes[path] ?? Uint8List.fromList(<int>[0xFF, 0xD8]),
+      totalSize: expectedSize,
+    );
+  }
 
   @override
   Future<ThumbResult?> thumbnail(

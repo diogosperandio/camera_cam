@@ -10,6 +10,7 @@ import 'package:open_sd_viewer/core/image_exporter.dart';
 import 'package:open_sd_viewer/core/metadata/map_launcher.dart';
 import 'package:open_sd_viewer/core/metadata/metadata_reader.dart';
 import 'package:open_sd_viewer/core/metadata/photo_metadata.dart';
+import 'package:open_sd_viewer/core/raw_preview.dart';
 import 'package:open_sd_viewer/core/user_prompter.dart';
 import 'package:open_sd_viewer/core/wifi_manager.dart';
 import 'package:open_sd_viewer/models/app_config.dart';
@@ -78,6 +79,9 @@ class AppState extends ChangeNotifier {
   int? thumbnailHeight;
   bool previewIsThumbnail = false;
   double? previewProgress;
+
+  /// Extraindo a prévia JPEG embutida no arquivo RAW selecionado.
+  bool rawPreviewLoading = false;
   bool saving = false;
   bool deleting = false;
   bool scanningFolders = false;
@@ -151,6 +155,7 @@ class AppState extends ChangeNotifier {
     try {
       config = await configService.load();
       cardClient.updateBaseUrl(config.baseUrl);
+      cardClient.updateCardType(config.cardType);
       errorMessage = null;
     } catch (error) {
       errorMessage =
@@ -359,6 +364,7 @@ class AppState extends ChangeNotifier {
     thumbnailHeight = null;
     previewIsThumbnail = false;
     previewProgress = 0;
+    rawPreviewLoading = false;
     errorMessage = null;
     metadataError = null;
     selectedFileRemoved = false;
@@ -376,7 +382,7 @@ class AppState extends ChangeNotifier {
 
     try {
       final cachedThumbnail = await cacheService.getThumb(
-        item.fullPath,
+        _cacheKey(item.fullPath),
         fileSize: item.size,
       );
       var thumbnail = _thumbnailInfo[_metadataKey(item)];
@@ -390,7 +396,7 @@ class AppState extends ChangeNotifier {
       if (thumbnail != null) {
         _thumbnailInfo[_metadataKey(item)] = thumbnail;
         await cacheService.putThumb(
-          item.fullPath,
+          _cacheKey(item.fullPath),
           thumbnail.bytes,
           fileSize: item.size,
         );
@@ -408,11 +414,25 @@ class AppState extends ChangeNotifier {
       // A miniatura é apenas provisória; a foto completa ainda pode funcionar.
     }
 
+    if (item.isRaw) {
+      await _loadRawPreview(item, generation);
+      return;
+    }
+    if (!item.isImage) {
+      // Vídeos e outros formatos: só a miniatura; o arquivo é baixado ao salvar.
+      if (_isCurrentPreview(generation, item)) {
+        previewProgress = null;
+        notifyListeners();
+      }
+      return;
+    }
+
     try {
-      var photo = await cacheService.get(item.fullPath, fileSize: item.size);
+      var photo = await cacheService.get(_cacheKey(item.fullPath), fileSize: item.size);
       if (photo == null) {
         photo = await _download(
           item.fullPath,
+          sizeHint: item.size,
           onProgress: (receivedBytes, totalBytes) {
             if (!_isCurrentPreview(generation, item)) {
               return;
@@ -423,7 +443,7 @@ class AppState extends ChangeNotifier {
             notifyListeners();
           },
         );
-        await cacheService.put(item.fullPath, photo, fileSize: item.size);
+        await cacheService.put(_cacheKey(item.fullPath), photo, fileSize: item.size);
       }
       if (_isCurrentPreview(generation, item)) {
         originalBytes = photo;
@@ -462,17 +482,90 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Mostra a prévia JPEG embutida no RAW, lendo só trechos do arquivo. O RAW
+  /// inteiro (ex.: 8 MB a ~250 KB/s no EZ Share) só é baixado ao salvar.
+  Future<void> _loadRawPreview(CardItem item, int generation) async {
+    if (!cardClient.supportsRange) {
+      if (_isCurrentPreview(generation, item)) {
+        previewProgress = null;
+        notifyListeners();
+      }
+      return;
+    }
+    rawPreviewLoading = true;
+    notifyListeners();
+    final key = '${_cacheKey(item.fullPath)}#preview';
+    try {
+      var jpeg = await cacheService.get(key, fileSize: item.size);
+      var orientation = 1;
+      if (jpeg == null) {
+        final preview = await extractRawPreview(
+          (start, length) async => (await cardClient.readHead(
+            item.fullPath,
+            start: start,
+            length: length,
+            expectedSize: item.sizeIsApproximate ? null : item.size,
+          )).bytes,
+          fileSize: item.sizeIsApproximate ? null : item.size,
+        );
+        if (preview != null) {
+          jpeg = preview.jpeg;
+          orientation = preview.orientation;
+          await cacheService.put(key, jpeg, fileSize: item.size);
+        }
+      } else {
+        orientation = readOrientation(jpeg) ?? 1;
+      }
+      if (!_isCurrentPreview(generation, item)) return;
+      if (jpeg != null) {
+        final jpegOrientation = readOrientation(jpeg);
+        baseOrientation = jpegOrientation ?? orientation;
+        displayBytes = jpegOrientation == null || jpegOrientation == 1
+            ? jpeg
+            : writeOrientation(jpeg, 1) ?? jpeg;
+        previewBytes = displayBytes;
+        previewIsThumbnail = false;
+        _stateLog.info(
+          'Prévia RAW de ${item.fullPath}: ${jpeg.length} bytes; '
+          'orientação=$baseOrientation',
+        );
+      } else {
+        _stateLog.info('Sem prévia JPEG reconhecível em ${item.fullPath}.');
+        previewIsThumbnail = false;
+      }
+      previewProgress = null;
+    } catch (error) {
+      if (!_isCurrentPreview(generation, item)) return;
+      if (error is CardFileNotFoundException) {
+        rawPreviewLoading = false;
+        await _markSelectedFileRemoved(item);
+        return;
+      }
+      _stateLog.warning('Falha na prévia RAW de ${item.fullPath}', error);
+      previewIsThumbnail = false;
+      previewProgress = null;
+    } finally {
+      if (_isCurrentPreview(generation, item)) {
+        rawPreviewLoading = false;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<ThumbResult?> loadThumbnail(
     CardItem item, {
     CancellationToken? cancellationToken,
   }) async {
-    if (!item.isImage || (cancellationToken?.isCancelled ?? false)) {
+    final hasThumbnail =
+        item.isImage ||
+        (config.cardType == CardType.ezShare && (item.isRaw || item.isVideo));
+    if (!hasThumbnail || (cancellationToken?.isCancelled ?? false)) {
       return null;
     }
 
     final known = _thumbnailInfo[_metadataKey(item)];
     final cached = await cacheService.getThumb(
-      item.fullPath,
+      _cacheKey(item.fullPath),
       fileSize: item.size,
     );
     if (cached != null || (cancellationToken?.isCancelled ?? false)) {
@@ -486,7 +579,7 @@ class AppState extends ChangeNotifier {
     if (thumbnail != null) {
       _thumbnailInfo[_metadataKey(item)] = thumbnail;
       await cacheService.putThumb(
-        item.fullPath,
+        _cacheKey(item.fullPath),
         thumbnail.bytes,
         fileSize: item.size,
       );
@@ -577,9 +670,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     try {
       var bytes = originalBytes;
-      bytes ??= await cacheService.get(item.fullPath, fileSize: item.size);
-      bytes ??= await _download(item.fullPath);
-      await cacheService.put(item.fullPath, bytes, fileSize: item.size);
+      bytes ??= await cacheService.get(_cacheKey(item.fullPath), fileSize: item.size);
+      bytes ??= await _download(item.fullPath, sizeHint: item.size);
+      await cacheService.put(_cacheKey(item.fullPath), bytes, fileSize: item.size);
       final metadata = await _parseAndStoreMetadata(item, bytes);
       if (!_isCurrentPreview(generation, item)) return;
       photoMetadata = metadata;
@@ -619,7 +712,7 @@ class AppState extends ChangeNotifier {
     final memory = _metadataCache[key];
     if (memory != null) return memory;
     final disk = await cacheService.getMetadata(
-      item.fullPath,
+      _cacheKey(item.fullPath),
       fileSize: item.size,
     );
     if (disk != null) {
@@ -631,7 +724,7 @@ class AppState extends ChangeNotifier {
     if (selected?.fullPath == item.fullPath && originalBytes != null) {
       bytes = originalBytes;
     }
-    bytes ??= await cacheService.get(item.fullPath, fileSize: item.size);
+    bytes ??= await cacheService.get(_cacheKey(item.fullPath), fileSize: item.size);
     if (bytes != null) return _parseAndStoreMetadata(item, bytes);
     if (!item.isJpeg) return null;
 
@@ -675,7 +768,7 @@ class AppState extends ChangeNotifier {
     if (metadata == null) return null;
     _metadataCache[_metadataKey(item)] = metadata;
     await cacheService.putMetadata(
-      item.fullPath,
+      _cacheKey(item.fullPath),
       metadata,
       fileSize: item.size,
     );
@@ -921,14 +1014,15 @@ class AppState extends ChangeNotifier {
       var bytes = !previewIsThumbnail && selected?.fullPath == item.fullPath
           ? originalBytes
           : null;
-      bytes ??= await cacheService.get(item.fullPath, fileSize: item.size);
+      bytes ??= await cacheService.get(_cacheKey(item.fullPath), fileSize: item.size);
       if (bytes == null) {
-        bytes = await _download(item.fullPath);
-        await cacheService.put(item.fullPath, bytes, fileSize: item.size);
+        bytes = await _download(item.fullPath, sizeHint: item.size);
+        await cacheService.put(_cacheKey(item.fullPath), bytes, fileSize: item.size);
       }
 
       final originalOrientation = readOrientation(bytes) ?? 1;
-      final turns = rotations[item.fullPath] ?? 0;
+      // Giro só vale para JPEG; RAW e vídeo são salvos exatamente como no cartão.
+      final turns = item.isJpeg ? rotations[item.fullPath] ?? 0 : 0;
       final effective = composeOrientation(originalOrientation, turns);
       var bytesToSave = bytes;
       var mode = 'original';
@@ -1065,7 +1159,7 @@ class AppState extends ChangeNotifier {
       rotations.remove(item.fullPath);
       _metadataCache.remove(_metadataKey(item));
       _thumbnailInfo.remove(_metadataKey(item));
-      await cacheService.remove(item.fullPath);
+      await cacheService.remove(_cacheKey(item.fullPath));
       await _selectAfterDeletion(item.parentPath, previousIndex);
       return true;
     } catch (error) {
@@ -1288,8 +1382,21 @@ class AppState extends ChangeNotifier {
       return false;
     }
 
+    final cardTypeChanged = updatedConfig.cardType != config.cardType;
+    if (cardTypeChanged && connection != ConnectionStatus.disconnected) {
+      // Os caminhos dos dois cartões podem coincidir: nada do cartão anterior
+      // pode continuar na tela.
+      await disconnect();
+    }
     config = updatedConfig;
     cardClient.updateBaseUrl(updatedConfig.baseUrl);
+    cardClient.updateCardType(updatedConfig.cardType);
+    if (cardTypeChanged) {
+      _clearCardState();
+      _metadataCache.clear();
+      _thumbnailInfo.clear();
+      _stateLog.info('Tipo de cartão alterado para ${updatedConfig.cardType.label}.');
+    }
     for (final path in tree.keys.toList()) {
       tree[path] = _sortItems(tree[path]!);
     }
@@ -1315,10 +1422,15 @@ class AppState extends ChangeNotifier {
   Future<Uint8List> _download(
     String path, {
     DownloadProgress? onProgress,
+    int? sizeHint,
   }) async {
     _activeDownloads++;
     try {
-      return await cardClient.download(path, onProgress: onProgress);
+      return await cardClient.download(
+        path,
+        onProgress: onProgress,
+        sizeHint: sizeHint,
+      );
     } finally {
       _activeDownloads--;
     }
@@ -1394,7 +1506,7 @@ class AppState extends ChangeNotifier {
     _metadataCache.remove(_metadataKey(pending.item));
     _thumbnailInfo.remove(_metadataKey(pending.item));
     try {
-      await cacheService.remove(pending.item.fullPath);
+      await cacheService.remove(_cacheKey(pending.item.fullPath));
     } catch (error) {
       errorMessage =
           'A foto foi apagada, mas o cache local não pôde ser limpo: '
@@ -1481,6 +1593,12 @@ class AppState extends ChangeNotifier {
     });
     return items;
   }
+
+  /// Chave do cache em disco. O FlashAir mantém as chaves antigas (o cache
+  /// existente continua válido); outros cartões ganham um prefixo.
+  String _cacheKey(String cardPath) => config.cardType == CardType.flashAir
+      ? cardPath
+      : '${config.cardType.name}:$cardPath';
 
   void _clearCardState() {
     tree.clear();
@@ -1612,6 +1730,7 @@ String _errorText(Object error) {
           'câmera está ligada.',
     CardFileNotFoundException() => 'O arquivo não existe mais no cartão.',
     CardFileChangedException() => 'O arquivo mudou no cartão.',
+    CardUnsupportedException exception => exception.message,
     CardRangeUnsupportedException exception => exception.message,
     CardRequestCancelledException exception => exception.message,
     CardParseException exception =>

@@ -137,12 +137,12 @@ enum CardType {
     defaultBaseUrl: 'http://flashair',
     supported: true,
   ),
-  // O app ainda não lê este cartão: a listagem pela galeria entra na Etapa 20.
+  // Lido pela galeria HTML do cartão; não permite apagar pelo Wi-Fi.
   ezShare(
     label: 'EZ Share',
     defaultSsid: 'ez Share',
     defaultBaseUrl: 'http://192.168.4.1',
-    supported: false,
+    supported: true,
   );
 
   const CardType({

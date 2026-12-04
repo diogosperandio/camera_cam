@@ -184,6 +184,11 @@ class _FakeCardClient implements CardClient {
   @override
   bool supportsRange = true;
   @override
+  CardType cardType = CardType.flashAir;
+
+  @override
+  void updateCardType(CardType type) => cardType = type;
+  @override
   Future<int> countFiles(String dir) async => 0;
 
   @override
@@ -208,6 +213,7 @@ class _FakeCardClient implements CardClient {
   Future<Uint8List> download(
     String path, {
     DownloadProgress? onProgress,
+    int? sizeHint,
   }) async {
     requestLog.add('download');
     return _imageBytes;

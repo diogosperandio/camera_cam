@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:open_sd_viewer/core/ezshare_parser.dart';
+import 'package:open_sd_viewer/models/app_config.dart';
 import 'package:open_sd_viewer/models/card_item.dart';
 import 'package:http/http.dart' as http;
 import 'package:logging/logging.dart';
@@ -88,10 +91,24 @@ class CardClient {
   final http.Client _httpClient;
   final _RequestQueue _requestQueue;
   bool supportsRange = true;
+  CardType _cardType = CardType.flashAir;
+
+  /// Protocolo do cartão. O EZ Share é um servidor ainda mais fraco: uma
+  /// requisição por vez.
+  CardType get cardType => _cardType;
 
   void updateBaseUrl(String baseUrl) {
     _baseUri = Uri.parse(baseUrl);
   }
+
+  void updateCardType(CardType type) {
+    if (type == _cardType) return;
+    _cardType = type;
+    supportsRange = true;
+    _requestQueue.maxConcurrent = type == CardType.ezShare ? 1 : 2;
+  }
+
+  bool get _ezShare => _cardType == CardType.ezShare;
 
   Future<List<CardItem>> listDir(String path) {
     return _requestQueue.schedule(
@@ -100,9 +117,15 @@ class CardClient {
     );
   }
 
-  Future<Uint8List> download(String path, {DownloadProgress? onProgress}) {
+  /// [sizeHint] (tamanho conhecido ou aproximado) amplia o tempo limite de
+  /// arquivos grandes.
+  Future<Uint8List> download(
+    String path, {
+    DownloadProgress? onProgress,
+    int? sizeHint,
+  }) {
     return _requestQueue.schedule(
-      () => _download(path, onProgress),
+      () => _download(path, onProgress, _downloadLimit(sizeHint)),
       priority: _RequestPriority.high,
     );
   }
@@ -150,6 +173,12 @@ class CardClient {
 
   Future<bool> ping() async {
     try {
+      if (_ezShare) {
+        return await _requestQueue.schedule(
+          _ezPing,
+          priority: _RequestPriority.normal,
+        );
+      }
       await listDir('/');
       return true;
     } on CardException {
@@ -196,6 +225,7 @@ class CardClient {
   }
 
   Future<List<CardItem>> _listDir(String path) async {
+    if (_ezShare) return _ezListDir(path);
     final encodedPath = _encodePath(path);
     final uri = Uri.parse(
       '${_endpoint('/command.cgi')}?op=100&DIR=$encodedPath',
@@ -207,7 +237,20 @@ class CardClient {
     return parseFileList(response.body, path);
   }
 
-  Future<Uint8List> _download(String path, DownloadProgress? onProgress) async {
+  /// Pelo menos 60 s; arquivos grandes contam com ~100 KB/s no pior caso.
+  static Duration _downloadLimit(int? sizeHint) {
+    if (sizeHint == null || sizeHint <= 0) return _downloadTimeout;
+    final seconds = (sizeHint / (100 * 1024)).ceil();
+    return seconds > _downloadTimeout.inSeconds
+        ? Duration(seconds: seconds)
+        : _downloadTimeout;
+  }
+
+  Future<Uint8List> _download(
+    String path,
+    DownloadProgress? onProgress,
+    Duration limit,
+  ) async {
     final uri = _cardPathUri(path);
     final stopwatch = Stopwatch()..start();
     _cardLog.info('HTTP GET $uri');
@@ -216,8 +259,9 @@ class CardClient {
       final request = http.Request('GET', uri)..followRedirects = false;
       final response = await _httpClient
           .send(request)
-          .timeout(_downloadTimeout);
-      if (_isRedirect(response.statusCode)) {
+          .timeout(limit);
+      if (_isRedirect(response.statusCode) ||
+          (_ezShare && response.statusCode == HttpStatus.notFound)) {
         await response.stream.drain<void>();
         throw CardFileNotFoundException(uri);
       }
@@ -228,7 +272,7 @@ class CardClient {
         throw CardHttpException(response.statusCode, uri);
       }
 
-      final remaining = _downloadTimeout - stopwatch.elapsed;
+      final remaining = limit - stopwatch.elapsed;
       if (remaining <= Duration.zero) {
         throw TimeoutException('Tempo limite de download excedido.');
       }
@@ -236,7 +280,12 @@ class CardClient {
         response,
         onProgress,
       ).timeout(remaining);
-      if (!_isImage(response.headers['content-type']) || !_isJpeg(bytes)) {
+      if (!_acceptableBody(
+        path,
+        response.headers['content-type'],
+        bytes,
+        checkMagic: true,
+      )) {
         throw CardFileNotFoundException(uri);
       }
       _cardLog.info(
@@ -270,7 +319,8 @@ class CardClient {
       ..headers[HttpHeaders.rangeHeader] = 'bytes=$start-$end';
     try {
       final response = await _httpClient.send(request).timeout(_requestTimeout);
-      if (_isRedirect(response.statusCode)) {
+      if (_isRedirect(response.statusCode) ||
+          (_ezShare && response.statusCode == HttpStatus.notFound)) {
         await response.stream.drain<void>();
         throw CardFileNotFoundException(uri);
       }
@@ -281,8 +331,12 @@ class CardClient {
           length,
           cancellationToken,
         );
-        if (!_isImage(response.headers['content-type']) ||
-            (start == 0 && !_isJpeg(bytes))) {
+        if (!_acceptableBody(
+          path,
+          response.headers['content-type'],
+          bytes,
+          checkMagic: start == 0,
+        )) {
           throw CardFileNotFoundException(uri);
         }
         return HeadResult(bytes: bytes, totalSize: response.contentLength);
@@ -308,8 +362,12 @@ class CardClient {
       if (bytes.length != range.end - range.start + 1) {
         throw const CardParseException('O segmento recebido está incompleto.');
       }
-      if (!_isImage(response.headers['content-type']) ||
-          (start == 0 && !_isJpeg(bytes))) {
+      if (!_acceptableBody(
+        path,
+        response.headers['content-type'],
+        bytes,
+        checkMagic: start == 0,
+      )) {
         throw CardFileNotFoundException(uri);
       }
       _cardLog.info(
@@ -329,9 +387,9 @@ class CardClient {
   }
 
   Future<ThumbResult?> _thumbnail(String path) async {
-    final uri = Uri.parse(
-      '${_endpoint('/thumbnail.cgi')}?${_encodePath(path)}',
-    );
+    final uri = _ezShare
+        ? _ezFileUri('thumbnail', path, extra: _ezIsVideo(path) ? 'ftype=1' : 'ftype=0')
+        : Uri.parse('${_endpoint('/thumbnail.cgi')}?${_encodePath(path)}');
     final response = await _get(uri, _requestTimeout);
     if (response.statusCode != HttpStatus.ok) {
       return null;
@@ -350,6 +408,8 @@ class CardClient {
   }
 
   Future<bool?> _isUploadEnabled() async {
+    // O EZ Share não tem como apagar arquivos pelo Wi-Fi.
+    if (_ezShare) return false;
     final uri = Uri.parse('${_endpoint('/command.cgi')}?op=118');
     try {
       final response = await _get(uri, _requestTimeout);
@@ -363,6 +423,7 @@ class CardClient {
   }
 
   Future<int> _countFiles(String dir) async {
+    if (_ezShare) throw const CardUnsupportedException('contar arquivos');
     final uri = Uri.parse(
       '${_endpoint('/command.cgi')}?op=101&DIR=${_encodePath(dir)}',
     );
@@ -380,6 +441,7 @@ class CardClient {
   }
 
   Future<void> _deleteEmptyFolder(String path) async {
+    if (_ezShare) throw const CardUnsupportedException('apagar pastas');
     _cardLog.info('Verificando pasta antes da exclusão: caminho=$path');
     final items = await _listDir(path);
     if (items.isNotEmpty) {
@@ -411,6 +473,7 @@ class CardClient {
   }
 
   Future<void> _deleteFile(String path, bool writeProtect) async {
+    if (_ezShare) throw const CardUnsupportedException('apagar arquivos');
     _cardLog.info('Tentativa de exclusão: caminho=$path');
     if (writeProtect) {
       final protectUri = Uri.parse(
@@ -478,7 +541,154 @@ class CardClient {
 
   Uri _endpoint(String path) => _baseUri.resolve(path);
 
-  Uri _cardPathUri(String path) => _baseUri.resolve(_encodePath(path));
+  Uri _cardPathUri(String path) => _ezShare
+      ? _ezFileUri('download', path, extra: 'folderFlag=0')
+      : _baseUri.resolve(_encodePath(path));
+
+  /// Arquivos e corpos que não são a foto: páginas HTML (erro/redirecionamento)
+  /// e, para JPEG, bytes sem a assinatura FF D8.
+  bool _acceptableBody(
+    String path,
+    String? contentType,
+    Uint8List bytes, {
+    required bool checkMagic,
+  }) {
+    if (contentType?.toLowerCase().contains('text/html') ?? false) return false;
+    if (_isJpegPath(path)) {
+      // O FlashAir sempre responde image/jpeg; o EZ Share usa octet-stream.
+      if (!_ezShare && !_isImage(contentType)) return false;
+      return !checkMagic || _isJpeg(bytes);
+    }
+    return true;
+  }
+
+  // ---- EZ Share (galeria HTML) ----
+
+  static const String _ezGalleryQuery = 'vtype=0&devw=320&devh=356&folderFlag=0';
+  static const int _ezMaxPages = 50;
+
+  Future<bool> _ezPing() async {
+    final uri = Uri.parse('${_endpoint('/client')}?command=version');
+    final response = await _get(uri, _requestTimeout);
+    return response.statusCode == HttpStatus.ok &&
+        response.body.contains('<version>');
+  }
+
+  Future<List<CardItem>> _ezListDir(String path) async {
+    final normalized = path.length > 1 && path.endsWith('/')
+        ? path.substring(0, path.length - 1)
+        : path;
+    if (normalized == '/' || normalized.isEmpty) {
+      return const <CardItem>[
+        CardItem(name: 'DCIM', parentPath: '/', size: 0, isDir: true),
+      ];
+    }
+    if (normalized == '/DCIM') {
+      final photos = await _ezGalleryPage(null, ftype: 0, page: 1);
+      final videos = await _ezGalleryPage(null, ftype: 1, page: 1);
+      final names = <String>{
+        ...parseEzShareFolders(photos),
+        ...parseEzShareFolders(videos),
+      }.toList()
+        ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return <CardItem>[
+        for (final name in names)
+          CardItem(name: name, parentPath: '/DCIM', size: 0, isDir: true),
+      ];
+    }
+    final segments = normalized.split('/').where((s) => s.isNotEmpty).toList();
+    if (segments.length != 2 || segments.first != 'DCIM') {
+      return const <CardItem>[];
+    }
+    final folder = segments[1];
+    final items = <CardItem>[
+      ...await _ezGalleryFiles(folder, normalized, ftype: 0),
+      ...await _ezGalleryFiles(folder, normalized, ftype: 1),
+    ];
+    final unique = <String, CardItem>{for (final item in items) item.name: item};
+    return unique.values.toList()
+      ..sort((first, second) {
+        final comparison = first.name.toLowerCase().compareTo(
+          second.name.toLowerCase(),
+        );
+        return comparison != 0 ? comparison : first.name.compareTo(second.name);
+      });
+  }
+
+  Future<List<CardItem>> _ezGalleryFiles(
+    String folder,
+    String parentPath, {
+    required int ftype,
+  }) async {
+    final first = await _ezGalleryPage(folder, ftype: ftype, page: 1);
+    final items = parseEzShareGallery(first, parentPath);
+    final pages = parseEzShareAllPage(first);
+    final seen = items.map((item) => item.name).toSet();
+    for (var page = 2; page <= pages && page <= _ezMaxPages; page++) {
+      final html = await _ezGalleryPage(folder, ftype: ftype, page: page);
+      final pageItems = parseEzShareGallery(html, parentPath)
+          .where((item) => seen.add(item.name))
+          .toList();
+      if (pageItems.isEmpty) {
+        _cardLog.warning(
+          'Página $page da pasta $folder não trouxe arquivos novos; '
+          'paginação do EZ Share interrompida.',
+        );
+        break;
+      }
+      items.addAll(pageItems);
+    }
+    return items;
+  }
+
+  Future<String> _ezGalleryPage(
+    String? folder, {
+    required int ftype,
+    required int page,
+  }) async {
+    final query = StringBuffer('$_ezGalleryQuery&ftype=$ftype')
+      ..write(folder == null ? '' : '&fdir=${Uri.encodeQueryComponent(folder)}')
+      ..write(page > 1 ? '&pid=$page' : '');
+    final uri = Uri.parse('${_endpoint('/photo')}?$query');
+    final response = await _get(uri, _requestTimeout);
+    if (response.statusCode != HttpStatus.ok) {
+      throw CardHttpException(response.statusCode, uri);
+    }
+    final body = latin1.decode(response.bodyBytes, allowInvalid: true);
+    if (isEzShareRedirectPage(body)) {
+      throw const CardParseException(
+        'O cartão respondeu com a página de boas-vindas em vez da galeria.',
+      );
+    }
+    return body;
+  }
+
+  /// URL de um arquivo /DCIM/<pasta>/<nome> nos endpoints do EZ Share.
+  Uri _ezFileUri(String endpoint, String path, {String extra = ''}) {
+    final segments = path.split('/').where((s) => s.isNotEmpty).toList();
+    if (segments.length < 2) {
+      throw CardParseException('Caminho inválido para o EZ Share: $path');
+    }
+    final name = segments.last;
+    final folder = segments[segments.length - 2];
+    final query =
+        'fname=${Uri.encodeQueryComponent(name)}'
+        '&fdir=${Uri.encodeQueryComponent(folder)}'
+        '${extra.isEmpty ? '' : '&$extra'}';
+    return Uri.parse('${_endpoint('/$endpoint')}?$query');
+  }
+
+  bool _ezIsVideo(String path) => CardItem(
+    name: path.split('/').last,
+    parentPath: '/',
+    size: 0,
+    isDir: false,
+  ).isVideo;
+}
+
+bool _isJpegPath(String path) {
+  final lower = path.toLowerCase();
+  return lower.endsWith('.jpg') || lower.endsWith('.jpeg');
 }
 
 typedef CancelToken = CancellationToken;
@@ -595,6 +805,12 @@ class CardDeleteException extends CardException {
   final String body;
 }
 
+class CardUnsupportedException extends CardException {
+  const CardUnsupportedException(this.operation)
+    : super('Este cartão não permite $operation pelo Wi-Fi.');
+  final String operation;
+}
+
 class FolderNotEmptyException extends CardException {
   FolderNotEmptyException(this.path, this.count)
     : super('A pasta "$path" não está vazia ($count itens).');
@@ -616,7 +832,7 @@ class _RequestQueue {
     }
   }
 
-  final int maxConcurrent;
+  int maxConcurrent;
   final List<_QueuedRequest> _pending = <_QueuedRequest>[];
   int _inFlight = 0;
 

@@ -1,7 +1,7 @@
 # OpenSD Viewer
 
 Aplicativo desktop para Linux e Windows que navega, visualiza, salva e gerencia
-fotos de uma câmera com cartão Wi-Fi Toshiba FlashAir.
+fotos de uma câmera com cartão Wi-Fi Toshiba FlashAir ou EZ Share.
 
 Desenvolvido por Diogo Sperandio — <https://github.com/diogosperandio/camera_cam>.
 
@@ -48,6 +48,24 @@ atualização automática volta a funcionar normalmente.
 - Verifica atualizações do aplicativo e orienta a instalação de novas versões.
 - Oferece configuração para manter o acesso à internet por Ethernet enquanto o
   Wi-Fi é usado apenas para comunicação com o cartão.
+
+## Cartões suportados
+
+Escolha o tipo em **Configurações → Tipo de cartão**; a rede e o endereço de fábrica
+são preenchidos automaticamente.
+
+| Recurso | Toshiba FlashAir | EZ Share |
+|---|---|---|
+| Rede / endereço de fábrica | `flashair` / `http://flashair` | `ez Share` (senha `88888888`) / `http://192.168.4.1` |
+| Navegar, visualizar e salvar | Sim | Sim |
+| Prévia de arquivos RAW (NEF etc.) | Sim (prévia JPEG embutida) | Sim (prévia JPEG embutida) |
+| Miniaturas de RAW e vídeo | Não | Sim |
+| Apagar fotos e pastas vazias | Sim, com `UPLOAD=1` | Não (o cartão não permite) |
+
+No EZ Share os tamanhos da lista são aproximados (ex.: "≈ 8,0 MB"); o arquivo
+salvo é sempre idêntico ao do cartão. A transferência é lenta (~250 KB/s): um
+NEF de 8 MB leva cerca de 30 s para ser salvo, mas a prévia aparece em poucos
+segundos, porque o app lê só a parte do arquivo onde ela está.
 
 ## Capturas de tela
 
