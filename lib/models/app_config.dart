@@ -1,5 +1,6 @@
 class AppConfig {
   const AppConfig({
+    this.cardType = CardType.flashAir,
     this.ssid,
     this.baseUrl = 'http://flashair',
     this.outputDir,
@@ -16,6 +17,7 @@ class AppConfig {
 
   static const Object _notProvided = Object();
 
+  final CardType cardType;
   final String? ssid;
   final String baseUrl;
   final String? outputDir;
@@ -30,6 +32,7 @@ class AppConfig {
   final String? skippedVersion;
 
   AppConfig copyWith({
+    CardType? cardType,
     Object? ssid = _notProvided,
     String? baseUrl,
     Object? outputDir = _notProvided,
@@ -44,6 +47,7 @@ class AppConfig {
     Object? skippedVersion = _notProvided,
   }) {
     return AppConfig(
+      cardType: cardType ?? this.cardType,
       ssid: identical(ssid, _notProvided) ? this.ssid : ssid as String?,
       baseUrl: baseUrl ?? this.baseUrl,
       outputDir: identical(outputDir, _notProvided)
@@ -69,6 +73,7 @@ class AppConfig {
 
   Map<String, dynamic> toJson() {
     return <String, dynamic>{
+      'cardType': cardType.name,
       'ssid': ssid,
       'baseUrl': baseUrl,
       'outputDir': outputDir,
@@ -86,6 +91,10 @@ class AppConfig {
 
   factory AppConfig.fromJson(Map<String, dynamic> json) {
     return AppConfig(
+      cardType: CardType.values.firstWhere(
+        (value) => value.name == json['cardType'],
+        orElse: () => CardType.flashAir,
+      ),
       ssid: json['ssid'] as String?,
       baseUrl: json['baseUrl'] as String? ?? 'http://flashair',
       outputDir: json['outputDir'] as String?,
@@ -119,3 +128,32 @@ int _clampSnackBarSeconds(Object? value) {
 }
 
 enum SortBy { name, date, size }
+
+/// Tipos de cartão Wi-Fi, com a rede e o endereço de fábrica de cada um.
+enum CardType {
+  flashAir(
+    label: 'Toshiba FlashAir',
+    defaultSsid: 'flashair',
+    defaultBaseUrl: 'http://flashair',
+    supported: true,
+  ),
+  // O app ainda não lê este cartão: a listagem pela galeria entra na Etapa 20.
+  ezShare(
+    label: 'EZ Share',
+    defaultSsid: 'ez Share',
+    defaultBaseUrl: 'http://192.168.4.1',
+    supported: false,
+  );
+
+  const CardType({
+    required this.label,
+    required this.defaultSsid,
+    required this.defaultBaseUrl,
+    required this.supported,
+  });
+
+  final String label;
+  final String defaultSsid;
+  final String defaultBaseUrl;
+  final bool supported;
+}
