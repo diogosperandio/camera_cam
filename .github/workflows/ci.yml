@@ -31,12 +31,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter analyze
+      # O analyze da raiz também lê tool/updater, que tem dependências próprias.
+      - run: dart pub get --directory tool/updater
+      # Avisos informativos (ex.: APIs marcadas como obsoletas em versões novas do
+      # Flutter) não bloqueiam; erros e warnings bloqueiam.
+      - run: flutter analyze --no-fatal-infos
       - run: flutter test
       - name: Auxiliar de atualização
-        run: |
-          dart pub get --directory tool/updater
-          (cd tool/updater && dart analyze && dart test)
+        run: (cd tool/updater && dart analyze --no-fatal-infos && dart test)
 
   windows-installer:
     if: github.event_name != 'push'
