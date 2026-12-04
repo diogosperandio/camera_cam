@@ -51,9 +51,12 @@ void main() {
       find.widgetWithText(TextFormField, 'URL base do cartão'),
       'http://192.168.0.1',
     );
-    await tester.tap(
-      find.widgetWithText(SwitchListTile, 'Desconectar ao fechar o app'),
+    final disconnectSwitch = find.widgetWithText(
+      SwitchListTile,
+      'Desconectar ao fechar o app',
     );
+    await tester.ensureVisible(disconnectSwitch);
+    await tester.tap(disconnectSwitch);
     final sliderFinder = find.byType(Slider);
     await tester.ensureVisible(sliderFinder);
     tester.widget<Slider>(sliderFinder).onChanged?.call(5);
@@ -67,6 +70,45 @@ void main() {
     expect(fixture.configService.saved?.disconnectOnClose, isFalse);
     expect(fixture.configService.saved?.deleteEnabled, isFalse);
     expect(fixture.configService.saved?.snackBarSeconds, 5);
+  });
+
+  testWidgets('card type fills the factory network and address', (
+    tester,
+  ) async {
+    final fixture = _Fixture();
+    await _pumpDialog(tester, fixture.state);
+
+    await tester.tap(find.text('EZ Share'));
+    await tester.pump();
+
+    expect(
+      tester
+          .widget<TextFormField>(find.widgetWithText(TextFormField, 'SSID manual'))
+          .controller
+          ?.text,
+      'ez Share',
+    );
+    expect(
+      tester
+          .widget<TextFormField>(
+            find.widgetWithText(TextFormField, 'URL base do cartão'),
+          )
+          .controller
+          ?.text,
+      'http://192.168.4.1',
+    );
+    expect(find.textContaining('88888888'), findsOneWidget);
+
+    await tester.tap(find.text('Toshiba FlashAir'));
+    await tester.pump();
+    await tester.tap(find.text('EZ Share'));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Salvar'));
+    await tester.pumpAndSettle();
+
+    expect(fixture.configService.saved?.cardType, CardType.ezShare);
+    expect(fixture.configService.saved?.ssid, 'ez Share');
+    expect(fixture.configService.saved?.baseUrl, 'http://192.168.4.1');
   });
 
   testWidgets('requires confirmation before enabling deletion', (tester) async {

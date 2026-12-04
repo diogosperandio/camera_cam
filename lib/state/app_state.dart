@@ -173,6 +173,14 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    if (!config.cardType.supported) {
+      connection = ConnectionStatus.error;
+      errorMessage =
+          'O cartão ${config.cardType.label} ainda não é suportado nesta '
+          'versão. Em Configurações, escolha ${CardType.flashAir.label}.';
+      notifyListeners();
+      return;
+    }
 
     final generation = ++_connectionGeneration;
     _stopPingMonitor();
