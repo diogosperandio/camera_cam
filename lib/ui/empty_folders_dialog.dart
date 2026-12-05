@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:open_sd_viewer/models/app_config.dart';
 import 'package:open_sd_viewer/core/card_client.dart';
 import 'package:open_sd_viewer/models/card_item.dart';
 import 'package:open_sd_viewer/state/app_state.dart';
@@ -205,7 +206,9 @@ String _disabledReason(AppState state) {
     return 'Ative a exclusão nas configurações.';
   }
   if (state.uploadEnabled != true) {
-    return 'O cartão precisa estar configurado com UPLOAD=1.';
+    return state.config.cardType == CardType.ezShare
+        ? 'O cartão EZ Share não permite apagar pelo Wi-Fi.'
+        : 'O cartão precisa estar configurado com UPLOAD=1.';
   }
   if (state.connection != ConnectionStatus.connected) {
     return 'Conecte ao cartão para apagar pastas vazias.';

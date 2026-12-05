@@ -659,7 +659,7 @@ String _cardTypeHint(CardType type) {
           'cartão usar outros.',
     CardType.ezShare =>
       'Rede "${CardType.ezShare.defaultSsid}" (senha de fábrica 88888888) e '
-          'endereço ${CardType.ezShare.defaultBaseUrl}. A leitura das fotos do '
-          'EZ Share ainda não está disponível nesta versão.',
+          'endereço ${CardType.ezShare.defaultBaseUrl}. Este cartão não permite '
+          'apagar fotos pelo Wi-Fi; arquivos RAW mostram a prévia embutida.',
   };
 }

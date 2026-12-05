@@ -1,3 +1,4 @@
+import 'package:open_sd_viewer/models/app_config.dart';
 import 'package:open_sd_viewer/state/app_state.dart';
 import 'package:open_sd_viewer/state/update_controller.dart';
 import 'package:flutter/material.dart';
@@ -140,7 +141,11 @@ class _ConnectionStatus extends StatelessWidget {
         ),
         if (state.config.deleteEnabled)
           Tooltip(
-            message: deletionAvailable ? 'Exclusão habilitada pelo cartão.' : 'O cartão precisa estar conectado e configurado com UPLOAD=1.',
+            message: deletionAvailable
+                ? 'Exclusão habilitada pelo cartão.'
+                : state.config.cardType == CardType.ezShare
+                ? 'O cartão EZ Share não permite apagar pelo Wi-Fi.'
+                : 'O cartão precisa estar conectado e configurado com UPLOAD=1.',
             child: Chip(
               avatar: Icon(
                 deletionAvailable ? Icons.check_circle : Icons.block,

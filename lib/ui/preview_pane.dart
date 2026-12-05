@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:open_sd_viewer/models/app_config.dart';
 import 'package:open_sd_viewer/models/card_item.dart';
 import 'package:open_sd_viewer/core/exif_orientation.dart';
 import 'package:open_sd_viewer/state/app_state.dart';
@@ -104,6 +105,21 @@ class _PreviewPaneState extends State<PreviewPane> {
       return const Center(child: Text('O arquivo foi removido do cartão.'));
     }
     if (!item.isImage) {
+      // RAW: prévia JPEG embutida (ou a miniatura enquanto ela chega).
+      final rawBytes = item.isRaw ? state.previewBytes : null;
+      if (rawBytes != null) {
+        return _ZoomablePreview(
+          key: ValueKey<String>(item.fullPath),
+          bytes: rawBytes,
+          loadingFullImage: state.rawPreviewLoading,
+          progress: null,
+          orientation: state.effectiveOrientation,
+          manuallyRotated: false,
+        );
+      }
+      if (item.isRaw && state.rawPreviewLoading) {
+        return const _LoadingPreview(progress: null);
+      }
       return const _UnsupportedPreview();
     }
 
@@ -195,7 +211,7 @@ class _PreviewHeader extends StatelessWidget {
     final canSave = !item.isDir && !state.saving && !state.deleting;
     final compact = MediaQuery.sizeOf(context).width < 700;
     final metadata =
-        '${formatFileSize(item.size)} · ${formatDate(item.dateTime)}';
+        '${formatItemSize(item)} · ${formatDate(item.dateTime)}';
 
     final actions = <Widget>[
       if (compact)
@@ -572,7 +588,7 @@ class _DeleteConfirmationDialogState extends State<_DeleteConfirmationDialog> {
                         overflow: TextOverflow.ellipsis,
                         style: Theme.of(context).textTheme.titleSmall,
                       ),
-                      Text(formatFileSize(item.size)),
+                      Text(formatItemSize(item)),
                       Text(formatDate(item.dateTime)),
                     ],
                   ),
@@ -683,7 +699,9 @@ String deleteDisabledReason(AppState state) {
     return 'Pastas não podem ser apagadas.';
   }
   if (state.uploadEnabled != true) {
-    return 'O cartão precisa estar com UPLOAD=1.';
+    return state.config.cardType == CardType.ezShare
+        ? 'O cartão EZ Share não permite apagar pelo Wi-Fi.'
+        : 'O cartão precisa estar com UPLOAD=1.';
   }
   if (state.connection != ConnectionStatus.connected) {
     return 'Conecte-se ao cartão para apagar.';

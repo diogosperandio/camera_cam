@@ -162,7 +162,12 @@ List<_InfoSectionData> _sections(
     _InfoSectionData('Arquivo', <(String, String)>[
       ('Nome', item.name),
       ('Pasta no cartão', item.parentPath),
-      ('Tamanho', '${formatFileSize(item.size)} (${item.size} bytes)'),
+      (
+        'Tamanho',
+        item.sizeIsApproximate
+            ? formatItemSize(item)
+            : '${formatFileSize(item.size)} (${item.size} bytes)',
+      ),
       ('Data no cartão', formatDateTime(item.dateTime)),
     ]),
   ];

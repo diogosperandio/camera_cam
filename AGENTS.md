@@ -1,7 +1,7 @@
 Você é um desenvolvedor Flutter sênior. Vamos construir, em etapas, o aplicativo
 OpenSD Viewer para desktop
 (Linux e Windows) para navegar, baixar e apagar fotos de uma câmera Nikon com cartão
-Wi-Fi Toshiba FlashAir.
+Wi-Fi Toshiba FlashAir ou EZ Share.
 
 REQUISITOS FUNCIONAIS
 - Botão Conectar/Desconectar na rede Wi-Fi previamente selecionada.
@@ -46,6 +46,23 @@ FATOS SOBRE O CARTÃO (medidos no meu cartão; não presuma outros)
   em SD_WLAN/CONFIG (firmware >= 2.00.02). Suporte consultado por GET /command.cgi?op=118
   (corpo "1" = habilitado). Antes de apagar, chamar GET /upload.cgi?WRITEPROTECT=ON.
 - O cartão é um servidor fraco: no máximo 2 requisições simultâneas; downloads lentos.
+
+
+
+FATOS SOBRE O CARTÃO EZ SHARE (firmware LZ1001EDPG 4.4.0, medidos; ver test/fixtures/ezshare)
+- Rede "ez Share" (senha de fábrica 88888888); base http://192.168.4.1 (ezshare.card não respondeu).
+- Versão: GET /client?command=version => XML com <version>...</version>.
+- NÃO há /dir?dir=...: o cartão responde 200 com uma página de redirecionamento (REDIRECTFORM).
+- Pastas e arquivos só pela galeria HTML: GET /photo?vtype=0&devw=320&devh=356&folderFlag=0&ftype=<0 fotos|1 vídeos>&fdir=<pasta>.
+  Pastas = subpastas de /DCIM (lista plana; a página de vídeos inclui STREAM).
+  Por arquivo: value="fname=..&fdir=..", "File size: 8.0MB" (aproximado), "Created:M/D/AAAA";
+  fotos trazem time=<data FAT<<16 | hora FAT> no src da miniatura. Páginas: name="allpage".
+- Download: GET /download?fname=<nome>&fdir=<pasta>&folderFlag=0; HEAD dá Content-Length exato;
+  aceita Range (206). ~250 KB/s; cada salto de Range custa ~1 s. Inexistente => 404.
+- Miniatura: GET /thumbnail?fname=..&fdir=..&ftype=0 (vídeo: ftype=1), JPEG ~4,5 KB, também para NEF.
+- Não há como apagar arquivos nem pastas pelo Wi-Fi.
+- Arquivos da câmera de teste: NEF (Nikon 1 S1) com prévia JPEG em SubIFD fora dos primeiros 64 KB.
+- Servidor fraco: uma requisição por vez.
 
 
 

@@ -194,7 +194,7 @@ class _FileTreeState extends State<FileTree> {
                 const SizedBox(width: 8),
               if (item.isDir)
                 const Icon(Icons.folder_outlined, size: 28)
-              else if (_supportsThumbnail(item))
+              else if (_supportsThumbnail(item, state.config.cardType))
                 _FileThumbnail(item: item)
               else
                 const SizedBox.square(
@@ -226,7 +226,7 @@ class _FileTreeState extends State<FileTree> {
                       )
                     else if (!item.isDir)
                       Text(
-                        formatFileSize(item.size),
+                        formatItemSize(item),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
                   ],
@@ -638,9 +638,11 @@ List<_TreeRow> _flattenTree(AppState state) {
   return rows;
 }
 
-bool _supportsThumbnail(CardItem item) {
-  final name = item.name.toLowerCase();
-  return !item.isDir && (name.endsWith('.jpg') || name.endsWith('.jpeg'));
+/// O FlashAir só gera miniatura de JPEG; o EZ Share também de RAW e vídeo.
+bool _supportsThumbnail(CardItem item, CardType cardType) {
+  if (item.isDir) return false;
+  if (item.isJpeg) return true;
+  return cardType == CardType.ezShare && (item.isRaw || item.isVideo);
 }
 
 String _folderDeleteDisabledReason(AppState state) {
@@ -648,13 +650,20 @@ String _folderDeleteDisabledReason(AppState state) {
     return 'Ative a exclusão nas configurações.';
   }
   if (state.uploadEnabled != true) {
-    return 'O cartão precisa estar configurado com UPLOAD=1.';
+    return state.config.cardType == CardType.ezShare
+        ? 'O cartão EZ Share não permite apagar pelo Wi-Fi.'
+        : 'O cartão precisa estar configurado com UPLOAD=1.';
   }
   if (state.connection != ConnectionStatus.connected) {
     return 'Conecte ao cartão para apagar pastas vazias.';
   }
   return 'Aguarde a operação atual terminar.';
 }
+
+/// Tamanho para exibição; o do EZ Share é aproximado ("≈ 8,0 MB").
+String formatItemSize(CardItem item) => item.sizeIsApproximate
+    ? '≈ ${formatFileSize(item.size)}'
+    : formatFileSize(item.size);
 
 String formatFileSize(int bytes) {
   if (bytes < 1024) {
